@@ -1,5 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { signInWithPopup, signOut, User } from 'firebase/auth';
+import {
+  inMemoryPersistence,
+  setPersistence,
+  signInWithPopup,
+  signOut,
+  User,
+} from 'firebase/auth';
 import {
   addDoc,
   collection,
@@ -21,9 +27,9 @@ import {
   Check,
   Database,
   Edit3,
+  ExternalLink,
   FileText,
   Image as ImageIcon,
-  Lock,
   LogOut,
   MapPin,
   MessageCircle,
@@ -78,7 +84,7 @@ interface AdminDashboardProps {
   settings: AgencySettings;
   onCloseAdmin: () => void;
   onRefreshPublicData: () => Promise<void>;
-  onRefreshAuth: () => Promise<void>;
+  onRefreshAuth: (signedInUser?: User | null) => Promise<void>;
 }
 
 type AdminTab =
@@ -190,24 +196,62 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   }, [user, isAdmin]);
 
+  const isEmbeddedIframe =
+    typeof window !== 'undefined' && window.self !== window.top;
+  const adminStandaloneUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}#admin`
+      : '#admin';
+
   const handleGoogleLogin = async () => {
     setAuthError(null);
     setAuthSubmitting(true);
     try {
-      await signInWithPopup(auth, googleProvider);
-      await onRefreshAuth();
+      let credential;
+      try {
+        credential = await signInWithPopup(auth, googleProvider);
+      } catch (firstErr) {
+        const firstCode = (firstErr as { code?: string })?.code || '';
+        if (
+          firstCode === 'auth/web-storage-unsupported' ||
+          firstCode === 'auth/operation-not-supported-in-this-environment'
+        ) {
+          await setPersistence(auth, inMemoryPersistence);
+          credential = await signInWithPopup(auth, googleProvider);
+        } else {
+          throw firstErr;
+        }
+      }
+      await onRefreshAuth(credential.user);
     } catch (error) {
       const code = (error as { code?: string })?.code || '';
-      console.error('Google Sign-In failed:', error);
+      const rawMessage = error instanceof Error ? error.message : String(error);
+      console.error('Google Sign-In failed:', code, rawMessage, error);
+
       if (code === 'auth/popup-blocked') {
         setAuthError(
-          'Your browser blocked the Google Sign-In popup. Please allow popups for this site and click Sign in with Google again.'
+          'Your browser blocked the Google Sign-In popup. Please allow popups for this site or open the Admin Portal in a new browser tab below.'
         );
-      } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setAuthError('Sign-in popup was closed before completing login. Click Sign in with Google to try again.');
-      } else {
+      } else if (
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/cancelled-popup-request'
+      ) {
         setAuthError(
-          'Could not complete Google Sign-In. Please ensure popups are allowed and select an authorized admin Gmail account.'
+          'The Google Sign-In window was closed before finishing. Click Sign in with Google to try again.'
+        );
+      } else if (code === 'auth/unauthorized-domain') {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+        setAuthError(
+          `Domain "${host}" is not authorized for Firebase Auth (${code}). Open the app from the official AI Studio URL.`
+        );
+      } else if (code === 'auth/network-request-failed') {
+        setAuthError(
+          `Network error while contacting Google Sign-In (${code}). Check your internet connection and try again.`
+        );
+      } else {
+        const detail = code || rawMessage;
+        setAuthError(
+          `Google Sign-In failed (${detail}). If you are inside an embedded preview or using strict browser privacy settings, open the Admin Portal in a new browser tab using the link below.`
         );
       }
     } finally {
@@ -655,6 +699,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 {AUTHORIZED_ADMIN_EMAILS.join(' · ')}
               </div>
             </div>
+
+            {(isEmbeddedIframe || authError) && (
+              <div className="text-center pt-1">
+                <a
+                  href={adminStandaloneUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-sky-700 hover:text-sky-900 underline underline-offset-2"
+                >
+                  <span>Open Admin Portal in New Browser Tab</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Recommended if your browser blocks Google Sign-In popups inside embedded previews.
+                </p>
+              </div>
+            )}
           </div>
         ) : !isAdmin ? (
           <div className="max-w-lg mx-auto bg-white border border-slate-200 rounded-2xl p-8 shadow-sm space-y-5 my-12">

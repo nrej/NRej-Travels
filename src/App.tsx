@@ -73,7 +73,9 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [authReady, setAuthReady] = useState(false);
-  const [showAdminPortal, setShowAdminPortal] = useState(false);
+  const [showAdminPortal, setShowAdminPortal] = useState(
+    () => typeof window !== 'undefined' && window.location.hash === '#admin'
+  );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Public Catalog State (Firestore merged with Default Catalog)
@@ -136,12 +138,14 @@ export default function App() {
     return unsubscribe;
   }, [evaluateAdminStatus]);
 
-  const handleRefreshAuth = useCallback(async () => {
-    if (!auth.currentUser) return;
-    await auth.currentUser.reload();
-    await auth.currentUser.getIdToken(true);
-    await evaluateAdminStatus(auth.currentUser);
-  }, [evaluateAdminStatus]);
+  const handleRefreshAuth = useCallback(
+    async (signedInUser?: User | null) => {
+      const targetUser = signedInUser ?? auth.currentUser;
+      if (!targetUser) return;
+      await evaluateAdminStatus(targetUser);
+    },
+    [evaluateAdminStatus]
+  );
 
   // Load public catalog from Firestore (bounded one-time reads for quota efficiency)
   const loadPublicCatalog = useCallback(async () => {
@@ -331,7 +335,12 @@ export default function App() {
         gallery={gallery}
         testimonials={testimonials}
         settings={settings}
-        onCloseAdmin={() => setShowAdminPortal(false)}
+        onCloseAdmin={() => {
+          setShowAdminPortal(false);
+          if (typeof window !== 'undefined' && window.location.hash === '#admin') {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
+        }}
         onRefreshPublicData={loadPublicCatalog}
         onRefreshAuth={handleRefreshAuth}
       />
