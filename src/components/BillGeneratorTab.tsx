@@ -15,6 +15,7 @@ import {
   Check,
   Download,
   Edit3,
+  ExternalLink,
   FileText,
   MessageCircle,
   RefreshCw,
@@ -38,6 +39,7 @@ import {
 import {
   calculateBillTotals,
   generateAndDownloadBillPdf,
+  preloadBillLogo,
   TourBillData,
 } from '../lib/pdfBillGenerator';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
@@ -77,6 +79,24 @@ export const BillGeneratorTab: React.FC<BillGeneratorTabProps> = ({
   const [savingBill, setSavingBill] = useState<boolean>(false);
   const [generatingPdf, setGeneratingPdf] = useState<boolean>(false);
   const [billSearchQuery, setBillSearchQuery] = useState<string>('');
+  const [readyPdf, setReadyPdf] = useState<{
+    blobUrl: string;
+    fileName: string;
+    invoiceNumber: string;
+    customerName: string;
+  } | null>(null);
+
+  useEffect(() => {
+    void preloadBillLogo();
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (readyPdf?.blobUrl) {
+        URL.revokeObjectURL(readyPdf.blobUrl);
+      }
+    };
+  }, [readyPdf]);
 
   const defaultPkg = packages[0] || {
     title: 'ONE DAY TRIP (Karnataka)',
@@ -318,37 +338,46 @@ export const BillGeneratorTab: React.FC<BillGeneratorTabProps> = ({
     }
 
     setSavingBill(true);
+    const sanitizedIncludes = (
+      Array.isArray(bill.includes) && bill.includes.length > 0
+        ? bill.includes
+        : [
+            'Food',
+            'Accommodation / Stay',
+            'Travel / Transportation',
+            'Entry Tickets',
+          ]
+    )
+      .map((item) => String(item).trim().slice(0, 120))
+      .filter(Boolean)
+      .slice(0, 15);
+
     const payload = {
-      invoiceNumber: bill.invoiceNumber.trim(),
-      invoiceDate: bill.invoiceDate.trim(),
-      customerName: bill.customerName.trim(),
-      customerMobile: bill.customerMobile.trim(),
-      customerEmail: bill.customerEmail.trim(),
-      customerAddress: bill.customerAddress.trim(),
-      packageName: bill.packageName.trim(),
-      duration: bill.duration.trim(),
-      destination: bill.destination.trim(),
-      travelDate: bill.travelDate.trim(),
-      persons: Math.max(1, Number(bill.persons) || 1),
-      pricePerPerson: Math.max(0, Number(bill.pricePerPerson) || 0),
-      extraCharges: Math.max(0, Number(bill.extraCharges) || 0),
-      extraChargesLabel: (bill.extraChargesLabel || 'Extra Service').trim(),
-      discount: Math.max(0, Number(bill.discount) || 0),
-      totalAmount: totals.totalAmount,
-      advancePaid: totals.advance,
-      balanceDue: totals.balanceDue,
-      paymentMode: bill.paymentMode,
+      invoiceNumber: (bill.invoiceNumber.trim() || generateNewInvoiceNumber()).slice(0, 60),
+      invoiceDate: (bill.invoiceDate.trim() || getTodayDateString()).slice(0, 25),
+      customerName: bill.customerName.trim().slice(0, 100),
+      customerMobile: bill.customerMobile.trim().slice(0, 25),
+      customerEmail: bill.customerEmail.trim().slice(0, 150),
+      customerAddress: bill.customerAddress.trim().slice(0, 200),
+      packageName: (bill.packageName.trim() || 'Tour Package').slice(0, 120),
+      duration: (bill.duration.trim() || 'All-Inclusive Tour').slice(0, 60),
+      destination: (bill.destination.trim() || 'Karnataka').slice(0, 120),
+      travelDate: (bill.travelDate.trim() || getTodayDateString()).slice(0, 25),
+      persons: Math.min(500, Math.max(1, Number(bill.persons) || 1)),
+      pricePerPerson: Math.min(1000000, Math.max(0, Number(bill.pricePerPerson) || 0)),
+      extraCharges: Math.min(1000000, Math.max(0, Number(bill.extraCharges) || 0)),
+      extraChargesLabel: (bill.extraChargesLabel || 'Extra Service').trim().slice(0, 120),
+      discount: Math.min(1000000, Math.max(0, Number(bill.discount) || 0)),
+      totalAmount: Math.min(10000000, totals.totalAmount),
+      advancePaid: Math.min(10000000, totals.advance),
+      balanceDue: Math.min(10000000, totals.balanceDue),
+      paymentMode: bill.paymentMode.slice(0, 40),
       paymentStatus: bill.paymentStatus,
       includes:
-        Array.isArray(bill.includes) && bill.includes.length > 0
-          ? bill.includes
-          : [
-              'Food',
-              'Accommodation / Stay',
-              'Travel / Transportation',
-              'Entry Tickets',
-            ],
-      notes: (bill.notes || '').trim(),
+        sanitizedIncludes.length > 0
+          ? sanitizedIncludes
+          : ['Food', 'Accommodation / Stay', 'Travel / Transportation', 'Entry Tickets'],
+      notes: (bill.notes || '').trim().slice(0, 1000),
     };
 
     try {
@@ -401,22 +430,61 @@ export const BillGeneratorTab: React.FC<BillGeneratorTabProps> = ({
 
   const handleSaveAndDownloadPdf = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (bill.customerName.trim().length < 2) {
+      onNotice('Please enter a valid customer name (at least 2 characters).');
+      return;
+    }
+    if (bill.customerMobile.trim().length < 7) {
+      onNotice('Please enter a valid customer mobile number (at least 7 digits).');
+      return;
+    }
+
     setGeneratingPdf(true);
     try {
-      const savedOk = await persistBillToFirestore();
-      if (!savedOk) {
-        setGeneratingPdf(false);
-        return;
+      // Generate & trigger PDF download immediately while click gesture is active
+      const pdfResult = await generateAndDownloadBillPdf(bill, settings);
+      setReadyPdf({
+        blobUrl: pdfResult.blobUrl,
+        fileName: pdfResult.fileName,
+        invoiceNumber: bill.invoiceNumber,
+        customerName: bill.customerName,
+      });
+
+      // Persist bill to Firestore right after without blocking the PDF download
+      try {
+        const savedOk = await persistBillToFirestore();
+        if (savedOk) {
+          onNotice(
+            `Bill ${bill.invoiceNumber} saved to dashboard and downloaded as PDF for ${bill.customerName}.`
+          );
+        }
+      } catch (saveError) {
+        console.error('Bill PDF downloaded, but Firestore save failed:', saveError);
+        onNotice(
+          `PDF bill ${bill.invoiceNumber} generated! However, saving to dashboard failed — click "Save Bill to Dashboard" to retry.`
+        );
       }
-      await generateAndDownloadBillPdf(bill, settings);
-      onNotice(
-        `Bill ${bill.invoiceNumber} saved to dashboard and downloaded as PDF for ${bill.customerName}.`
-      );
     } catch (error) {
       console.error('Failed to generate PDF bill:', error);
       onNotice('Could not generate PDF bill. Please verify the inputs and try again.');
     } finally {
       setGeneratingPdf(false);
+    }
+  };
+
+  const handleDownloadSavedBillPdf = async (saved: SavedBillRecord) => {
+    try {
+      const pdfResult = await generateAndDownloadBillPdf(saved, settings);
+      setReadyPdf({
+        blobUrl: pdfResult.blobUrl,
+        fileName: pdfResult.fileName,
+        invoiceNumber: saved.invoiceNumber,
+        customerName: saved.customerName,
+      });
+      onNotice(`Downloaded PDF bill ${saved.invoiceNumber} (${saved.customerName}).`);
+    } catch (error) {
+      console.error('Failed to re-download saved PDF bill:', error);
+      onNotice('Could not generate PDF for this saved bill. Please try again.');
     }
   };
 
@@ -880,6 +948,36 @@ export const BillGeneratorTab: React.FC<BillGeneratorTabProps> = ({
               <span>WhatsApp Bill</span>
             </a>
           </div>
+
+          {readyPdf && (
+            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="text-xs text-emerald-950">
+                <div className="font-bold">PDF Ready: {readyPdf.invoiceNumber}</div>
+                <div className="text-emerald-800">
+                  If download did not start automatically, tap a button below:
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <a
+                  href={readyPdf.blobUrl}
+                  download={readyPdf.fileName}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[36px] rounded-lg bg-slate-950 text-white hover:bg-sky-700 text-xs font-semibold transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Download PDF</span>
+                </a>
+                <a
+                  href={readyPdf.blobUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[36px] rounded-lg border border-emerald-300 bg-white text-emerald-900 hover:bg-emerald-100 text-xs font-semibold transition-colors"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Open / Print</span>
+                </a>
+              </div>
+            </div>
+          )}
         </form>
 
         {/* RIGHT COLUMN: LIVE INVOICE PREVIEW CARD */}
@@ -1203,7 +1301,7 @@ export const BillGeneratorTab: React.FC<BillGeneratorTabProps> = ({
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={() => generateAndDownloadBillPdf(saved, settings)}
+                    onClick={() => handleDownloadSavedBillPdf(saved)}
                     className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg bg-slate-950 text-white hover:bg-sky-700 text-xs font-semibold transition-colors cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5 text-amber-400" />

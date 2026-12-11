@@ -25,12 +25,19 @@ export interface TourBillData {
   notes: string;
 }
 
+export interface GeneratedBillPdfResult {
+  blobUrl: string;
+  fileName: string;
+}
+
 export function calculateBillTotals(bill: TourBillData) {
-  const baseAmount = Math.max(0, bill.persons) * Math.max(0, bill.pricePerPerson);
-  const extras = Math.max(0, bill.extraCharges || 0);
-  const discount = Math.max(0, bill.discount || 0);
+  const persons = Math.max(0, Number(bill.persons) || 0);
+  const pricePerPerson = Math.max(0, Number(bill.pricePerPerson) || 0);
+  const baseAmount = persons * pricePerPerson;
+  const extras = Math.max(0, Number(bill.extraCharges) || 0);
+  const discount = Math.max(0, Number(bill.discount) || 0);
   const totalAmount = Math.max(0, baseAmount + extras - discount);
-  const advance = Math.max(0, bill.advancePaid || 0);
+  const advance = Math.max(0, Number(bill.advancePaid) || 0);
   const balanceDue = Math.max(0, totalAmount - advance);
 
   return {
@@ -44,40 +51,71 @@ export function calculateBillTotals(bill: TourBillData) {
 }
 
 function formatInrPdf(amount: number): string {
-  return `INR ${amount.toLocaleString('en-IN')}`;
+  const safeVal = Number.isFinite(Number(amount)) ? Number(amount) : 0;
+  return `INR ${safeVal.toLocaleString('en-IN')}`;
 }
 
-async function loadImageAsDataUrl(url: string): Promise<string | null> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width = img.naturalWidth || 240;
-        canvas.height = img.naturalHeight || 240;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(null);
-          return;
-        }
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0);
-        resolve(canvas.toDataURL('image/jpeg', 0.92));
-      } catch {
-        resolve(null);
-      }
-    };
-    img.onerror = () => resolve(null);
-    img.src = url;
-  });
+let cachedLogoDataUrl: string | null | undefined = undefined;
+let logoPreloadPromise: Promise<string | null> | null = null;
+
+async function fetchImageAsDataUrl(url: string): Promise<string | null> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    const res = await fetch(url, { signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return await new Promise<string | null>((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const result = typeof reader.result === 'string' ? reader.result : null;
+        resolve(result);
+      };
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
+export function preloadBillLogo(): Promise<string | null> {
+  if (cachedLogoDataUrl !== undefined) {
+    return Promise.resolve(cachedLogoDataUrl);
+  }
+  if (!logoPreloadPromise) {
+    logoPreloadPromise = fetchImageAsDataUrl(OFFICIAL_LOGO_URL).then((dataUrl) => {
+      cachedLogoDataUrl = dataUrl;
+      return dataUrl;
+    });
+  }
+  return logoPreloadPromise;
+}
+
+function triggerBrowserDownload(blobUrl: string, fileName: string): void {
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.download = fileName;
+  link.rel = 'noopener noreferrer';
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  setTimeout(() => {
+    if (link.parentNode) {
+      link.parentNode.removeChild(link);
+    }
+  }, 500);
 }
 
 export async function generateAndDownloadBillPdf(
   bill: TourBillData,
   settings: AgencySettings
-): Promise<void> {
+): Promise<GeneratedBillPdfResult> {
+  // Use cached logo synchronously if already preloaded so browser click gesture stays active
+  const logoDataUrl =
+    cachedLogoDataUrl !== undefined ? cachedLogoDataUrl : await preloadBillLogo();
+
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -89,6 +127,13 @@ export async function generateAndDownloadBillPdf(
   const contentWidth = pageWidth - margin * 2;
   const totals = calculateBillTotals(bill);
 
+  const safePaymentStatus = (bill.paymentStatus || 'Paid in Full').toUpperCase();
+  const safePaymentMode = bill.paymentMode || 'UPI / GPay / PhonePe';
+  const safeIncludes =
+    Array.isArray(bill.includes) && bill.includes.length > 0
+      ? bill.includes
+      : ['Food', 'Accommodation / Stay', 'Travel / Transportation', 'Entry Tickets'];
+
   // 1. Top Navy Header Banner
   doc.setFillColor(10, 22, 40); // Deep Navy (#0A1628)
   doc.rect(0, 0, pageWidth, 44, 'F');
@@ -97,14 +142,18 @@ export async function generateAndDownloadBillPdf(
   doc.setFillColor(245, 158, 11); // Amber/Gold (#F59E0B)
   doc.rect(0, 44, pageWidth, 2, 'F');
 
-  // Load Official Logo if available
-  const logoDataUrl = await loadImageAsDataUrl(OFFICIAL_LOGO_URL);
+  // Render Official Logo if available
   let headerTextX = margin;
   if (logoDataUrl) {
-    doc.setFillColor(255, 255, 255);
-    doc.roundedRect(margin, 8, 26, 26, 3, 3, 'F');
-    doc.addImage(logoDataUrl, 'JPEG', margin + 1.5, 9.5, 23, 23);
-    headerTextX = margin + 31;
+    try {
+      const format = logoDataUrl.startsWith('data:image/png') ? 'PNG' : 'JPEG';
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(margin, 8, 26, 26, 3, 3, 'F');
+      doc.addImage(logoDataUrl, format, margin + 1.5, 9.5, 23, 23);
+      headerTextX = margin + 31;
+    } catch {
+      headerTextX = margin;
+    }
   }
 
   // Agency Title & Tagline
@@ -141,10 +190,12 @@ export async function generateAndDownloadBillPdf(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(251, 191, 36);
-  doc.text(`Bill No: ${bill.invoiceNumber}`, pageWidth - margin, 24, { align: 'right' });
+  doc.text(`Bill No: ${bill.invoiceNumber || 'NREJ-BILL'}`, pageWidth - margin, 24, {
+    align: 'right',
+  });
   doc.setTextColor(226, 232, 240);
-  doc.text(`Bill Date: ${bill.invoiceDate}`, pageWidth - margin, 30, { align: 'right' });
-  doc.text(`Status: ${bill.paymentStatus.toUpperCase()}`, pageWidth - margin, 36, {
+  doc.text(`Bill Date: ${bill.invoiceDate || ''}`, pageWidth - margin, 30, { align: 'right' });
+  doc.text(`Status: ${safePaymentStatus}`, pageWidth - margin, 36, {
     align: 'right',
   });
 
@@ -189,15 +240,15 @@ export async function generateAndDownloadBillPdf(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
   doc.setTextColor(15, 23, 42);
-  doc.text(`Destination: ${bill.destination}`, rightColX + 4, y + 14);
+  doc.text(`Destination: ${bill.destination || 'South India'}`, rightColX + 4, y + 14);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(71, 85, 105);
-  doc.text(`Package: ${bill.packageName}`, rightColX + 4, y + 21);
-  doc.text(`Duration: ${bill.duration}`, rightColX + 4, y + 27);
+  doc.text(`Package: ${bill.packageName || 'Tour Package'}`, rightColX + 4, y + 21);
+  doc.text(`Duration: ${bill.duration || 'All-Inclusive'}`, rightColX + 4, y + 27);
   doc.text(
-    `Travel Date: ${bill.travelDate || 'Scheduled'}  |  Travellers: ${bill.persons}`,
+    `Travel Date: ${bill.travelDate || 'Scheduled'}  |  Travellers: ${Math.max(1, Number(bill.persons) || 1)}`,
     rightColX + 4,
     33 + y
   );
@@ -217,11 +268,7 @@ export async function generateAndDownloadBillPdf(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(15, 23, 42);
-  const inclusionsLine =
-    bill.includes.length > 0
-      ? bill.includes.join('   •   ')
-      : 'Food   •   Accommodation / Stay   •   Travel / Transportation   •   Entry Tickets';
-  doc.text(inclusionsLine, margin + 4, y + 11.5);
+  doc.text(safeIncludes.join('   |   '), margin + 4, y + 11.5);
 
   y += 22;
 
@@ -247,13 +294,13 @@ export async function generateAndDownloadBillPdf(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.5);
   doc.setTextColor(15, 23, 42);
-  doc.text(`${bill.packageName} — ${bill.destination}`, margin + 4, y + 6.5);
+  doc.text(`${bill.packageName || 'Tour Package'} - ${bill.destination || ''}`, margin + 4, y + 6.5);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    `Duration: ${bill.duration} (Includes Food, Stay, Travel & Entry Tickets)`,
+    `Duration: ${bill.duration || ''} (Includes Food, Stay, Travel & Entry Tickets)`,
     margin + 4,
     y + 12
   );
@@ -261,7 +308,7 @@ export async function generateAndDownloadBillPdf(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.5);
   doc.setTextColor(15, 23, 42);
-  doc.text(`${bill.persons}`, margin + 102, y + 9, { align: 'center' });
+  doc.text(`${Math.max(1, Number(bill.persons) || 1)}`, margin + 102, y + 9, { align: 'center' });
   doc.text(formatInrPdf(bill.pricePerPerson), margin + 138, y + 9, { align: 'right' });
   doc.text(formatInrPdf(totals.baseAmount), pageWidth - margin - 4, y + 9, { align: 'right' });
 
@@ -320,17 +367,18 @@ export async function generateAndDownloadBillPdf(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(71, 85, 105);
-  doc.text(`Payment Mode: ${bill.paymentMode}`, margin, y + 11);
-  doc.text(`Payment Status: ${bill.paymentStatus}`, margin, y + 16.5);
+  doc.text(`Payment Mode: ${safePaymentMode}`, margin, y + 11);
+  doc.text(`Payment Status: ${bill.paymentStatus || 'Paid in Full'}`, margin, y + 16.5);
 
-  if (bill.notes && bill.notes.trim()) {
+  const safeNotes = String(bill.notes || '').trim();
+  if (safeNotes) {
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(15, 23, 42);
     doc.text('NOTES / SPECIAL INSTRUCTIONS:', margin, y + 25);
 
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(71, 85, 105);
-    const splitNotes = doc.splitTextToSize(bill.notes.trim(), contentWidth - summaryBoxWidth - 10);
+    const splitNotes = doc.splitTextToSize(safeNotes, contentWidth - summaryBoxWidth - 10);
     doc.text(splitNotes.slice(0, 4), margin, y + 30.5);
   }
 
@@ -392,7 +440,7 @@ export async function generateAndDownloadBillPdf(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(15, 23, 42);
-  doc.text('TERMS & TOUR GUIDELINES — NREJ TRAVELLING AGENCY:', margin + 4, y + 6.5);
+  doc.text('TERMS & TOUR GUIDELINES - NREJ TRAVELLING AGENCY:', margin + 4, y + 6.5);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.8);
@@ -442,7 +490,7 @@ export async function generateAndDownloadBillPdf(
   doc.setFontSize(8);
   doc.setTextColor(226, 232, 240);
   doc.text(
-    'Thank you for travelling with NRej Travelling Agency — "Your Journey, Our Responsibility!"',
+    'Thank you for travelling with NRej Travelling Agency - "Your Journey, Our Responsibility!"',
     pageWidth / 2,
     292.5,
     { align: 'center' }
@@ -452,6 +500,13 @@ export async function generateAndDownloadBillPdf(
     .replace(/[^a-zA-Z0-9_-]/g, '_')
     .replace(/_+/g, '_');
   const safeInvoice = (bill.invoiceNumber || 'BILL').replace(/[^a-zA-Z0-9_-]/g, '_');
+  const fileName = `NRej_Bill_${safeInvoice}_${safeCustomer}.pdf`;
 
-  doc.save(`NRej_Bill_${safeInvoice}_${safeCustomer}.pdf`);
+  const pdfBlob = doc.output('blob');
+  const blobUrl = URL.createObjectURL(pdfBlob);
+
+  // Trigger download via a real DOM anchor so mobile, desktop, and iframe browsers accept it reliably
+  triggerBrowserDownload(blobUrl, fileName);
+
+  return { blobUrl, fileName };
 }
