@@ -1,12 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import {
-  sendEmailVerification,
-  sendPasswordResetEmail,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut,
-  User,
-} from 'firebase/auth';
+import { signInWithPopup, signOut, User } from 'firebase/auth';
 import {
   addDoc,
   collection,
@@ -28,18 +21,14 @@ import {
   Check,
   Database,
   Edit3,
-  Eye,
-  EyeOff,
   FileText,
   Image as ImageIcon,
   Lock,
   LogOut,
-  Mail,
   MapPin,
   MessageCircle,
   Package,
   Plus,
-  RefreshCw,
   Save,
   Settings,
   Star,
@@ -49,7 +38,6 @@ import {
 import {
   auth,
   AUTHORIZED_ADMIN_EMAILS,
-  BOOTSTRAPPED_ADMIN_EMAIL,
   db,
   googleProvider,
   handleFirestoreError,
@@ -82,6 +70,7 @@ import { BillGeneratorTab } from './BillGeneratorTab';
 interface AdminDashboardProps {
   user: User | null;
   isAdmin: boolean;
+  authReady: boolean;
   packages: TravelPackage[];
   destinations: Destination[];
   gallery: GalleryPhoto[];
@@ -104,6 +93,7 @@ type AdminTab =
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   user,
   isAdmin,
+  authReady,
   packages,
   destinations,
   gallery,
@@ -120,10 +110,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
 
-  // Admin Login Form State
-  const [loginEmail, setLoginEmail] = useState(BOOTSTRAPPED_ADMIN_EMAIL);
-  const [loginPassword, setLoginPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  // Admin Login State
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -208,94 +195,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setAuthSubmitting(true);
     try {
       await signInWithPopup(auth, googleProvider);
-    } catch (error) {
-      console.error('Google Sign-In failed:', error);
-      setAuthError('Google Sign-In was cancelled or blocked by the browser.');
-    } finally {
-      setAuthSubmitting(false);
-    }
-  };
-
-  const handleEmailPasswordLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthError(null);
-    const trimmedEmail = loginEmail.trim();
-    if (!trimmedEmail || !loginPassword) {
-      setAuthError('Please enter both your administrator email and password.');
-      return;
-    }
-
-    setAuthSubmitting(true);
-    try {
-      await signInWithEmailAndPassword(auth, trimmedEmail, loginPassword);
-      setLoginPassword('');
-    } catch (err: unknown) {
-      const code = (err as { code?: string })?.code || '';
-      if (code === 'auth/operation-not-allowed') {
-        setAuthError(
-          'Email/Password sign-in is not yet enabled in your Firebase Console. Enable Email/Password under Firebase Console → Authentication → Sign-in method and add your admin user, or sign in with Google below.'
-        );
-      } else if (
-        code === 'auth/invalid-credential' ||
-        code === 'auth/wrong-password' ||
-        code === 'auth/user-not-found'
-      ) {
-        setAuthError(
-          'Invalid email or password. Make sure this admin account has been created under Firebase Console → Authentication → Users.'
-        );
-      } else if (code === 'auth/too-many-requests') {
-        setAuthError('Too many sign-in attempts. Please wait a moment and try again.');
-      } else {
-        setAuthError('Unable to sign in right now. Please verify your credentials and try again.');
-      }
-    } finally {
-      setAuthSubmitting(false);
-    }
-  };
-
-  const handlePasswordReset = async () => {
-    setAuthError(null);
-    const trimmedEmail = loginEmail.trim();
-    if (!trimmedEmail) {
-      setAuthError('Enter your admin email address first to receive a password reset link.');
-      return;
-    }
-    setAuthSubmitting(true);
-    try {
-      await sendPasswordResetEmail(auth, trimmedEmail);
-      showNotice(`Password reset email sent to ${trimmedEmail}.`);
-    } catch {
-      setAuthError(
-        'Could not send password reset email. Verify Email/Password auth is enabled and the account exists in Firebase Console.'
-      );
-    } finally {
-      setAuthSubmitting(false);
-    }
-  };
-
-  const handleSendVerificationEmail = async () => {
-    if (!auth.currentUser) return;
-    setAuthSubmitting(true);
-    try {
-      await sendEmailVerification(auth.currentUser);
-      showNotice(
-        `Verification link sent to ${auth.currentUser.email}. Open your inbox, click the link, then click "Refresh Admin Access".`
-      );
-    } catch {
-      showNotice('Could not send verification email right now. Please wait a minute and try again.');
-    } finally {
-      setAuthSubmitting(false);
-    }
-  };
-
-  const handleCheckEmailVerification = async () => {
-    setAuthSubmitting(true);
-    try {
       await onRefreshAuth();
-      if (auth.currentUser?.emailVerified) {
-        showNotice('Email verified. Welcome to the NRej Travelling Agency Admin Dashboard.');
+    } catch (error) {
+      const code = (error as { code?: string })?.code || '';
+      console.error('Google Sign-In failed:', error);
+      if (code === 'auth/popup-blocked') {
+        setAuthError(
+          'Your browser blocked the Google Sign-In popup. Please allow popups for this site and click Sign in with Google again.'
+        );
+      } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setAuthError('Sign-in popup was closed before completing login. Click Sign in with Google to try again.');
       } else {
-        showNotice('Email is not verified yet. Please click the verification link in your inbox.');
+        setAuthError(
+          'Could not complete Google Sign-In. Please ensure popups are allowed and select an authorized admin Gmail account.'
+        );
       }
     } finally {
       setAuthSubmitting(false);
@@ -677,7 +590,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         )}
 
-        {!user ? (
+        {!authReady ? (
+          <div className="max-w-md mx-auto bg-white border border-slate-200 rounded-2xl p-8 shadow-sm text-center space-y-3 my-12">
+            <div className="w-8 h-8 border-2 border-slate-900 border-t-transparent rounded-full animate-spin mx-auto" />
+            <p className="text-sm font-medium text-slate-700">
+              Connecting to Firebase Authentication...
+            </p>
+          </div>
+        ) : !user ? (
           <div className="max-w-md mx-auto bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm space-y-6 my-8 sm:my-12">
             <div className="text-center space-y-3">
               <img
@@ -686,10 +606,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 className="w-16 h-16 rounded-2xl object-contain bg-white border border-slate-200 p-1 mx-auto shadow-xs"
               />
               <div>
-                <h2 className="text-xl font-bold text-slate-900">Administrator Sign In</h2>
+                <h2 className="text-xl font-bold text-slate-900">
+                  Firebase Admin Authentication
+                </h2>
                 <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
-                  Sign in with your authorized NRej Travelling Agency administrator account to manage
-                  bookings, PDF bills, packages, and settings.
+                  Sign in securely with your authorized Google account to manage bookings, PDF
+                  bills, packages, destinations, and agency settings.
                 </p>
               </div>
             </div>
@@ -700,132 +622,54 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             )}
 
-            <form onSubmit={handleEmailPasswordLogin} className="space-y-4">
-              <div>
-                <label
-                  htmlFor="admin-login-email"
-                  className="block text-xs font-semibold text-slate-700 mb-1.5"
-                >
-                  Admin Email
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    id="admin-login-email"
-                    type="email"
-                    required
-                    autoComplete="email"
-                    value={loginEmail}
-                    onChange={(e) => setLoginEmail(e.target.value)}
-                    placeholder="ramh21202003@gmail.com"
-                    className="w-full pl-9 pr-3.5 py-2.5 min-h-[44px] rounded-lg border border-slate-300 text-sm focus:border-sky-600 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label
-                    htmlFor="admin-login-password"
-                    className="block text-xs font-semibold text-slate-700"
-                  >
-                    Password
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handlePasswordReset}
-                    disabled={authSubmitting}
-                    className="text-xs font-medium text-sky-700 hover:underline cursor-pointer"
-                  >
-                    Forgot password?
-                  </button>
-                </div>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    id="admin-login-password"
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    autoComplete="current-password"
-                    value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
-                    placeholder="Enter your admin password"
-                    className="w-full pl-9 pr-10 py-2.5 min-h-[44px] rounded-lg border border-slate-300 text-sm focus:border-sky-600 focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={authSubmitting}
-                className="w-full py-3 px-5 min-h-[46px] rounded-lg bg-slate-950 text-white hover:bg-sky-700 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
-              >
-                {authSubmitting ? 'Signing in...' : 'Sign In with Email & Password'}
-              </button>
-            </form>
-
-            <div className="relative flex items-center justify-center">
-              <div className="border-t border-slate-200 w-full" />
-              <span className="bg-white px-3 text-[11px] font-medium text-slate-400 uppercase whitespace-nowrap">
-                or continue with
-              </span>
-              <div className="border-t border-slate-200 w-full" />
-            </div>
-
             <button
               type="button"
               onClick={handleGoogleLogin}
               disabled={authSubmitting}
-              className="w-full py-2.5 px-5 min-h-[44px] rounded-lg border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+              className="w-full py-3.5 px-5 min-h-[48px] rounded-xl bg-slate-950 text-white hover:bg-sky-700 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2.5"
             >
-              Sign in with Google ({BOOTSTRAPPED_ADMIN_EMAIL})
+              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#4285F4"
+                  d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                />
+              </svg>
+              <span>{authSubmitting ? 'Connecting to Google...' : 'Sign in with Google'}</span>
             </button>
-          </div>
-        ) : !user.emailVerified &&
-          user.email &&
-          AUTHORIZED_ADMIN_EMAILS.includes(user.email.toLowerCase()) ? (
-          <div className="max-w-lg mx-auto bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm space-y-5 my-12">
-            <h2 className="text-xl font-bold text-slate-900">Verify Your Administrator Email</h2>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              You are signed in as <span className="font-mono font-semibold">{user.email}</span>.
-              To protect customer bookings and billing records, Firebase Security Rules require your
-              email address to be verified before granting write access.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-3">
-              <button
-                type="button"
-                onClick={handleSendVerificationEmail}
-                disabled={authSubmitting}
-                className="flex-1 py-2.5 px-4 min-h-[44px] rounded-lg bg-slate-950 text-white hover:bg-sky-700 text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60"
-              >
-                Send Verification Link
-              </button>
-              <button
-                type="button"
-                onClick={handleCheckEmailVerification}
-                disabled={authSubmitting}
-                className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 min-h-[44px] rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60"
-              >
-                <RefreshCw className="w-4 h-4 text-sky-600" />
-                <span>Refresh Admin Access</span>
-              </button>
+
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1 text-center">
+              <div className="font-semibold text-slate-800">Authorized Admin Accounts</div>
+              <div className="font-mono text-[11px] text-slate-700">
+                {AUTHORIZED_ADMIN_EMAILS.join(' · ')}
+              </div>
             </div>
           </div>
         ) : !isAdmin ? (
-          <div className="max-w-lg mx-auto bg-white border border-slate-200 rounded-2xl p-8 shadow-sm space-y-4 my-12">
+          <div className="max-w-lg mx-auto bg-white border border-slate-200 rounded-2xl p-8 shadow-sm space-y-5 my-12">
             <h2 className="text-xl font-bold text-slate-900">Administrator Access Required</h2>
             <p className="text-sm text-slate-600 leading-relaxed">
               You are currently signed in as <span className="font-mono font-semibold">{user.email}</span>.
-              Only authorized administrators (<span className="font-mono">{BOOTSTRAPPED_ADMIN_EMAIL}</span> or UIDs registered in <span className="font-mono">/admins</span>) have write and inquiry management permissions.
+              Only authorized administrators (<span className="font-mono">{AUTHORIZED_ADMIN_EMAILS.join(' or ')}</span> or UIDs registered in <span className="font-mono">/admins</span>) have write and inquiry management permissions.
             </p>
+            <button
+              type="button"
+              onClick={() => signOut(auth)}
+              className="px-4 py-2.5 min-h-[42px] rounded-lg bg-slate-950 text-white hover:bg-sky-700 text-xs font-semibold cursor-pointer"
+            >
+              Sign Out & Switch Account
+            </button>
           </div>
         ) : (
           <div className="space-y-8">

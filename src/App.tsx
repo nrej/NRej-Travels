@@ -72,6 +72,7 @@ import { AdminDashboard } from './components/AdminDashboard';
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
   const [showAdminPortal, setShowAdminPortal] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -121,13 +122,16 @@ export default function App() {
       setIsAdmin(adminSnap.exists());
     } catch {
       setIsAdmin(false);
+    } finally {
+      setAuthReady(true);
     }
   }, []);
 
   // Subscribe to Firebase Auth state & check Admin permission
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      evaluateAdminStatus(currentUser);
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      await evaluateAdminStatus(currentUser);
+      setAuthReady(true);
     });
     return unsubscribe;
   }, [evaluateAdminStatus]);
@@ -321,6 +325,7 @@ export default function App() {
       <AdminDashboard
         user={user}
         isAdmin={isAdmin}
+        authReady={authReady}
         packages={packages}
         destinations={destinations}
         gallery={gallery}
