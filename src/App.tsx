@@ -362,6 +362,8 @@ export default function App() {
     `Hello ${settings.agencyName} (${settings.location}), I would like to inquire about your travel packages and upcoming tour dates.`
   );
 
+  const callPhoneHref = `tel:${(settings.phone || '+91 90353 07947').replace(/[^0-9+]/g, '')}`;
+
   const whyChooseItems = [
     {
       number: '01.',
@@ -567,6 +569,14 @@ export default function App() {
                 <Calendar className="w-4 h-4" />
                 <span>Book Your Trip</span>
               </button>
+
+              <a
+                href={callPhoneHref}
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[46px] rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+              >
+                <Phone className="w-4 h-4" />
+                <span>Call Now</span>
+              </a>
 
               <a
                 href={generalWhatsAppUrl}
@@ -1185,17 +1195,26 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-3.5">
-                  <Phone className="w-5 h-5 text-sky-600 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="font-semibold text-slate-950">Contact Number</div>
-                    <a
-                      href={`tel:${settings.phone}`}
-                      className="text-slate-600 hover:text-sky-700 font-mono-tabular mt-0.5 block"
-                    >
-                      {settings.phone}
-                    </a>
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3.5">
+                  <div className="flex items-start gap-3.5">
+                    <Phone className="w-5 h-5 text-sky-600 shrink-0 mt-0.5" />
+                    <div>
+                      <div className="font-semibold text-slate-950">Contact Number</div>
+                      <a
+                        href={callPhoneHref}
+                        className="text-slate-600 hover:text-sky-700 font-mono-tabular mt-0.5 block"
+                      >
+                        {settings.phone}
+                      </a>
+                    </div>
                   </div>
+                  <a
+                    href={callPhoneHref}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-lg bg-sky-600 text-white hover:bg-sky-700 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <Phone className="w-3.5 h-3.5" />
+                    <span>Call Now</span>
+                  </a>
                 </div>
 
                 <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-3.5">
@@ -1373,6 +1392,13 @@ export default function App() {
                   <ExternalLink className="w-4 h-4" />
                 </a>
                 <a
+                  href={callPhoneHref}
+                  aria-label="Call NRej Travelling Agency"
+                  className="p-2 rounded-lg bg-slate-900 border border-slate-800 text-sky-400 hover:text-sky-300 transition-colors"
+                >
+                  <Phone className="w-4 h-4" />
+                </a>
+                <a
                   href={generalWhatsAppUrl}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -1406,20 +1432,33 @@ export default function App() {
       </footer>
 
       {/* =====================================================================
-          10. FLOATING WHATSAPP BUTTON ON EVERY PAGE
+          10. FLOATING CALL & WHATSAPP BUTTONS ON EVERY PAGE
          ===================================================================== */}
-      <a
-        href={generalWhatsAppUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Chat on WhatsApp with NRej Travelling Agency"
-        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2.5 px-4 py-3 rounded-full bg-emerald-600 text-white hover:bg-emerald-700 shadow-lg transition-transform duration-200 hover:scale-105"
-      >
-        <MessageCircle className="w-5 h-5" />
-        <span className="text-xs font-bold hidden sm:inline whitespace-nowrap">
-          WhatsApp Booking
-        </span>
-      </a>
+      <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2.5">
+        <a
+          href={callPhoneHref}
+          aria-label={`Call NRej Travelling Agency at ${settings.phone}`}
+          className="inline-flex items-center gap-2.5 px-4 py-3 rounded-full bg-sky-600 text-white hover:bg-sky-700 shadow-lg transition-transform duration-200 hover:scale-105"
+        >
+          <Phone className="w-5 h-5" />
+          <span className="text-xs font-bold hidden sm:inline whitespace-nowrap">
+            Call Now
+          </span>
+        </a>
+
+        <a
+          href={generalWhatsAppUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Chat on WhatsApp with NRej Travelling Agency"
+          className="inline-flex items-center gap-2.5 px-4 py-3 rounded-full bg-emerald-600 text-white hover:bg-emerald-700 shadow-lg transition-transform duration-200 hover:scale-105"
+        >
+          <MessageCircle className="w-5 h-5" />
+          <span className="text-xs font-bold hidden sm:inline whitespace-nowrap">
+            WhatsApp Booking
+          </span>
+        </a>
+      </div>
 
       {/* Package Detail Modal */}
       <PackageDetailModal
