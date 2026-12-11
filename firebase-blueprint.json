@@ -1,0 +1,596 @@
+{
+  "entities": {
+    "TravelPackage": {
+      "title": "TravelPackage",
+      "description": "A curated tour package offered by NRej Travelling Agency.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Package display title",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "duration": {
+          "type": "string",
+          "description": "Duration label such as 1 Day / 2 Days / 3 Days",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "price": {
+          "type": "number",
+          "description": "Package price per person in INR"
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "Destination cover photograph URL or asset path",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed itinerary and package overview",
+          "minLength": 5,
+          "maxLength": 1200
+        },
+        "includes": {
+          "type": "array",
+          "description": "List of included amenities (e.g., 3-Time Food, Accommodation / Stay, Entry Tickets)"
+        },
+        "highlights": {
+          "type": "string",
+          "description": "Key destinations or highlights covered in this package",
+          "minLength": 2,
+          "maxLength": 400
+        },
+        "order": {
+          "type": "number",
+          "description": "Display sort order"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": [
+        "title",
+        "duration",
+        "price",
+        "imageUrl",
+        "description",
+        "includes",
+        "highlights",
+        "order",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Destination": {
+      "title": "Destination",
+      "description": "Popular destination in Karnataka and South India.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Destination name (e.g. Mysuru, Coorg, Hampi)",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "region": {
+          "type": "string",
+          "description": "State or geographical region",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "tagline": {
+          "type": "string",
+          "description": "Short editorial description",
+          "minLength": 2,
+          "maxLength": 300
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "Destination image URL or asset path",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "order": {
+          "type": "number",
+          "description": "Display order"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": [
+        "name",
+        "region",
+        "tagline",
+        "imageUrl",
+        "order",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GalleryPhoto": {
+      "title": "GalleryPhoto",
+      "description": "Photo gallery item showcasing tour memories, group travel, destinations, or transport.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Photo caption or title",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "description": "Gallery category",
+          "enum": [
+            "Tour memories",
+            "Group travel",
+            "Tourist destinations",
+            "Transportation",
+            "Customer experiences"
+          ],
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "location": {
+          "type": "string",
+          "description": "Location where photo was captured",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "Photo URL or asset path",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "order": {
+          "type": "number",
+          "description": "Display order"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": [
+        "title",
+        "category",
+        "location",
+        "imageUrl",
+        "order",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Testimonial": {
+      "title": "Testimonial",
+      "description": "Customer review or clearly labelled sample review.",
+      "type": "object",
+      "properties": {
+        "customerName": {
+          "type": "string",
+          "description": "Customer name or sample label",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "location": {
+          "type": "string",
+          "description": "Customer city/town",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "tripPackage": {
+          "type": "string",
+          "description": "Package or destination taken",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "rating": {
+          "type": "number",
+          "description": "Star rating from 1 to 5"
+        },
+        "comment": {
+          "type": "string",
+          "description": "Review text",
+          "minLength": 5,
+          "maxLength": 800
+        },
+        "isSample": {
+          "type": "boolean",
+          "description": "True if this is clearly labelled sample content until actual reviews are added"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": [
+        "customerName",
+        "location",
+        "tripPackage",
+        "rating",
+        "comment",
+        "isSample",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BookingInquiry": {
+      "title": "BookingInquiry",
+      "description": "Customer booking inquiry containing PII isolated strictly to admins on read.",
+      "type": "object",
+      "properties": {
+        "customerName": {
+          "type": "string",
+          "description": "Customer full name",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "mobile": {
+          "type": "string",
+          "description": "Customer mobile phone number",
+          "minLength": 7,
+          "maxLength": 25,
+          "pattern": "^[0-9+\\-()\\s]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Customer email address",
+          "minLength": 5,
+          "maxLength": 150
+        },
+        "selectedPackage": {
+          "type": "string",
+          "description": "Selected travel package title",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "destination": {
+          "type": "string",
+          "description": "Preferred travel destination",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "persons": {
+          "type": "number",
+          "description": "Number of travellers (1 to 200)"
+        },
+        "travelDate": {
+          "type": "string",
+          "description": "Requested travel date (YYYY-MM-DD)",
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "requirements": {
+          "type": "string",
+          "description": "Optional special requests or notes",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "description": "Inquiry status managed by admin",
+          "enum": ["new", "contacted", "confirmed", "completed", "cancelled"],
+          "minLength": 3,
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": [
+        "customerName",
+        "mobile",
+        "email",
+        "selectedPackage",
+        "destination",
+        "persons",
+        "travelDate",
+        "requirements",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AgencySettings": {
+      "title": "AgencySettings",
+      "description": "Global contact and social media configuration editable by admins.",
+      "type": "object",
+      "properties": {
+        "agencyName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "tagline": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 30
+        },
+        "whatsapp": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 30,
+          "pattern": "^[0-9+\\-\\s]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 150
+        },
+        "instagram": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "facebook": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "mapQuery": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "agencyName",
+        "tagline",
+        "location",
+        "phone",
+        "whatsapp",
+        "email",
+        "instagram",
+        "facebook",
+        "mapQuery",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized administrator record keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 150
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "minLength": 5,
+          "maxLength": 10
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "TourBill": {
+      "title": "TourBill",
+      "description": "Saved customer tour bill and invoice record managed by admins.",
+      "type": "object",
+      "properties": {
+        "invoiceNumber": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "invoiceDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 25
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "customerMobile": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 25
+        },
+        "customerEmail": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 150
+        },
+        "customerAddress": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "packageName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "duration": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "travelDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 25
+        },
+        "persons": {
+          "type": "number"
+        },
+        "pricePerPerson": {
+          "type": "number"
+        },
+        "extraCharges": {
+          "type": "number"
+        },
+        "extraChargesLabel": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "discount": {
+          "type": "number"
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "advancePaid": {
+          "type": "number"
+        },
+        "balanceDue": {
+          "type": "number"
+        },
+        "paymentMode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["Paid in Full", "Advance Paid", "Payment Due"],
+          "minLength": 3,
+          "maxLength": 30
+        },
+        "includes": {
+          "type": "array"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "invoiceNumber",
+        "invoiceDate",
+        "customerName",
+        "customerMobile",
+        "customerEmail",
+        "customerAddress",
+        "packageName",
+        "duration",
+        "destination",
+        "travelDate",
+        "persons",
+        "pricePerPerson",
+        "extraCharges",
+        "extraChargesLabel",
+        "discount",
+        "totalAmount",
+        "advancePaid",
+        "balanceDue",
+        "paymentMode",
+        "paymentStatus",
+        "includes",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/packages/{packageId}": {
+      "schema": { "$ref": "#/entities/TravelPackage" },
+      "description": "Publicly readable travel packages managed by admins."
+    },
+    "/destinations/{destinationId}": {
+      "schema": { "$ref": "#/entities/Destination" },
+      "description": "Publicly readable popular destinations managed by admins."
+    },
+    "/gallery/{photoId}": {
+      "schema": { "$ref": "#/entities/GalleryPhoto" },
+      "description": "Publicly readable photo gallery items managed by admins."
+    },
+    "/testimonials/{testimonialId}": {
+      "schema": { "$ref": "#/entities/Testimonial" },
+      "description": "Publicly readable customer testimonials managed by admins."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/BookingInquiry" },
+      "description": "Customer booking inquiries; create is public with strict schema validation, read/update/delete restricted to admins."
+    },
+    "/bills/{billId}": {
+      "schema": { "$ref": "#/entities/TourBill" },
+      "description": "Saved customer tour bills and invoices readable and writable strictly by verified admins."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AgencySettings" },
+      "description": "Publicly readable agency contact settings editable by admins."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin directory readable and writable only by verified admins."
+    }
+  }
+}
