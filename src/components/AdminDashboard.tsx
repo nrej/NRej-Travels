@@ -66,12 +66,14 @@ import {
   Destination,
   GalleryCategory,
   GalleryPhoto,
+  SavedBillRecord,
   Testimonial,
   TravelPackage,
 } from '../types';
 import { buildWhatsAppUrl } from '../lib/whatsapp';
 import { ResilientImage } from './ResilientImage';
 import { BillGeneratorTab } from './BillGeneratorTab';
+import { AnalyticsDashboardTab } from './AnalyticsDashboardTab';
 
 interface AdminDashboardProps {
   user: User | null;
@@ -88,6 +90,7 @@ interface AdminDashboardProps {
 }
 
 type AdminTab =
+  | 'analytics'
   | 'bookings'
   | 'billing'
   | 'packages'
@@ -109,10 +112,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onRefreshPublicData,
   onRefreshAuth,
 }) => {
-  const [activeTab, setActiveTab] = useState<AdminTab>('bookings');
+  const [activeTab, setActiveTab] = useState<AdminTab>('analytics');
   const [bookings, setBookings] = useState<BookingInquiry[]>([]);
+  const [savedBills, setSavedBills] = useState<SavedBillRecord[]>([]);
   const [preselectedBillBooking, setPreselectedBillBooking] = useState<BookingInquiry | null>(null);
   const [loadingBookings, setLoadingBookings] = useState(false);
+  const [loadingBills, setLoadingBills] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
 
@@ -190,9 +195,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
+  const fetchSavedBills = async () => {
+    if (!user || !isAdmin) return;
+    setLoadingBills(true);
+    try {
+      const q = query(collection(db, 'bills'), where('persons', '>=', 1), limit(100));
+      const snap = await getDocs(q);
+      const list: SavedBillRecord[] = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<SavedBillRecord, 'id'>),
+      }));
+      list.sort((a, b) => {
+        const aSec = (a.createdAt as { seconds?: number } | undefined)?.seconds ?? 0;
+        const bSec = (b.createdAt as { seconds?: number } | undefined)?.seconds ?? 0;
+        return bSec - aSec;
+      });
+      setSavedBills(list);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'bills');
+    } finally {
+      setLoadingBills(false);
+    }
+  };
+
   useEffect(() => {
     if (user && isAdmin) {
       fetchBookings();
+      fetchSavedBills();
     }
   }, [user, isAdmin]);
 
@@ -739,8 +768,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="flex items-center gap-1 p-1 bg-slate-200/80 rounded-xl overflow-x-auto no-scrollbar max-w-full">
                 {(
                   [
+                    { id: 'analytics', label: 'Analytics Dashboard' },
                     { id: 'bookings', label: `Booking Inquiries (${bookings.length})` },
-                    { id: 'billing', label: 'Generate Bill (PDF)' },
+                    { id: 'billing', label: `Bills & PDF (${savedBills.length})` },
                     { id: 'packages', label: `Packages (${packages.length})` },
                     { id: 'destinations', label: `Destinations (${destinations.length})` },
                     { id: 'gallery', label: `Gallery (${gallery.length})` },
@@ -772,6 +802,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <span>Sync Default Catalog to Firestore</span>
               </button>
             </div>
+
+            {/* TAB 0: MODERN DATA ANALYSIS DASHBOARD */}
+            {activeTab === 'analytics' && (
+              <AnalyticsDashboardTab
+                bookings={bookings}
+                savedBills={savedBills}
+                packages={packages}
+                destinations={destinations}
+                testimonials={testimonials}
+                loadingData={loadingBookings || loadingBills}
+                onRefreshAll={async () => {
+                  await Promise.all([fetchBookings(), fetchSavedBills(), onRefreshPublicData()]);
+                  showNotice('Analytics data refreshed from Firestore.');
+                }}
+                onNavigateToTab={(tab) => setActiveTab(tab)}
+                onOpenBillForInquiry={(inq) => {
+                  setPreselectedBillBooking(inq);
+                  setActiveTab('billing');
+                }}
+                onNotice={showNotice}
+              />
+            )}
 
             {/* TAB 1: BOOKING INQUIRIES */}
             {activeTab === 'bookings' && (
@@ -902,6 +954,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 settings={settings}
                 preselectedBooking={preselectedBillBooking}
                 onNotice={showNotice}
+                onBillsChanged={fetchSavedBills}
               />
             )}
 

@@ -52,6 +52,7 @@ interface BillGeneratorTabProps {
   settings: AgencySettings;
   preselectedBooking: BookingInquiry | null;
   onNotice: (msg: string) => void;
+  onBillsChanged?: () => Promise<void>;
 }
 
 function generateNewInvoiceNumber(): string {
@@ -71,6 +72,7 @@ export const BillGeneratorTab: React.FC<BillGeneratorTabProps> = ({
   settings,
   preselectedBooking,
   onNotice,
+  onBillsChanged,
 }) => {
   const [selectedBookingId, setSelectedBookingId] = useState<string>('');
   const [editingBillId, setEditingBillId] = useState<string | null>(null);
@@ -406,6 +408,9 @@ export const BillGeneratorTab: React.FC<BillGeneratorTabProps> = ({
         }
       }
       await fetchSavedBills();
+      if (onBillsChanged) {
+        await onBillsChanged();
+      }
       return true;
     } catch (error) {
       handleFirestoreError(
@@ -495,6 +500,9 @@ export const BillGeneratorTab: React.FC<BillGeneratorTabProps> = ({
         setEditingBillId(null);
       }
       await fetchSavedBills();
+      if (onBillsChanged) {
+        await onBillsChanged();
+      }
       onNotice(`Deleted saved bill ${invoiceNo} from dashboard.`);
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `bills/${id}`);
