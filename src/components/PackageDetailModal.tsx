@@ -21,6 +21,8 @@ export const PackageDetailModal: React.FC<PackageDetailModalProps> = ({
 
   const whatsappUrl = buildWhatsAppUrl(whatsappNumber, buildPackageWhatsAppMessage(pkg));
 
+  const isPosterImage = pkg.imageUrl.includes('Nammura_Pravasa');
+
   return (
     <div
       className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto"
@@ -29,15 +31,19 @@ export const PackageDetailModal: React.FC<PackageDetailModalProps> = ({
       aria-labelledby="modal-package-title"
     >
       <div className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-2xl max-w-2xl w-full overflow-hidden shadow-xl max-h-[92vh] sm:max-h-none overflow-y-auto sm:my-8">
-        <div className="relative h-56 sm:h-72 w-full">
+        <div
+          className={`relative w-full ${
+            isPosterImage ? 'h-80 sm:h-96 bg-slate-900' : 'h-56 sm:h-72'
+          }`}
+        >
           <ResilientImage
             src={pkg.imageUrl}
             alt={pkg.title}
             fallbackTitle={pkg.title}
             fallbackSubtitle={pkg.duration}
-            className="w-full h-full object-cover"
+            className={`w-full h-full ${isPosterImage ? 'object-contain' : 'object-cover'}`}
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/25 to-transparent" />
 
           <button
             type="button"

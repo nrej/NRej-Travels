@@ -211,7 +211,16 @@ export const BillGeneratorTab: React.FC<BillGeneratorTabProps> = ({
               'Travel / Transportation',
               'Entry Tickets',
             ],
-      notes: booking.requirements || '',
+      notes: [
+        booking.requirements?.trim() || '',
+        booking.travelers && booking.travelers.length > 0
+          ? `Travelers: ${booking.travelers
+              .map((t, idx) => `${idx + 1}. ${t.name} (${t.age}y, ${t.mobile})`)
+              .join('; ')}`
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' | '),
     }));
   };
 

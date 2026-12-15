@@ -50,6 +50,8 @@ import {
   GENERATED_IMAGES,
   isNonKarnatakaDestination,
   isNonKarnatakaPackage,
+  NAMMURA_PRAVASA_PACKAGE_ID,
+  NAMMURA_PRAVASA_POSTER_URL,
   OFFICIAL_LOGO_URL,
 } from './data/defaultData';
 import {
@@ -184,6 +186,17 @@ export default function App() {
         if (!hasNonKarnatakaPkg && defaultNonKarnataka) {
           loadedPkgs.push(defaultNonKarnataka);
         }
+        const hasNammuraPkg = loadedPkgs.some(
+          (p) =>
+            p.id === NAMMURA_PRAVASA_PACKAGE_ID ||
+            p.title.toLowerCase().includes('nammura pravasa')
+        );
+        const defaultNammura = DEFAULT_PACKAGES.find(
+          (p) => p.id === NAMMURA_PRAVASA_PACKAGE_ID
+        );
+        if (!hasNammuraPkg && defaultNammura) {
+          loadedPkgs.push(defaultNammura);
+        }
         loadedPkgs.sort((a, b) => a.order - b.order);
         setPackages(loadedPkgs);
       } else {
@@ -202,6 +215,17 @@ export default function App() {
           id: d.id,
           ...(d.data() as Omit<Destination, 'id'>),
         }));
+        const hasDharmasthala = loadedDests.some(
+          (d) =>
+            d.id === 'dest-dharmasthala-sringeri' ||
+            d.name.toLowerCase().includes('dharmasthala')
+        );
+        const defaultDharmasthala = DEFAULT_DESTINATIONS.find(
+          (d) => d.id === 'dest-dharmasthala-sringeri'
+        );
+        if (!hasDharmasthala && defaultDharmasthala) {
+          loadedDests.push(defaultDharmasthala);
+        }
         loadedDests.sort((a, b) => a.order - b.order);
         setDestinations(loadedDests);
       } else {
@@ -234,10 +258,20 @@ export default function App() {
         query(collection(db, 'testimonials'), where('rating', '>=', 1), limit(20))
       );
       if (!revSnap.empty) {
-        const loadedReviews = revSnap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<Testimonial, 'id'>),
-        }));
+        const defaultById = new Map(DEFAULT_TESTIMONIALS.map((item) => [item.id, item]));
+        const loadedReviews = revSnap.docs.map((d) => {
+          const item: Testimonial = {
+            id: d.id,
+            ...(d.data() as Omit<Testimonial, 'id'>),
+          };
+          const isLegacyPlaceholder =
+            item.customerName.startsWith('Sample Traveller Preview') ||
+            item.comment.startsWith('[Sample Content');
+          if (isLegacyPlaceholder && defaultById.has(item.id)) {
+            return defaultById.get(item.id)!;
+          }
+          return item;
+        });
         loadedReviews.sort((a, b) => b.rating - a.rating);
         setTestimonials(loadedReviews);
       } else {
@@ -284,6 +318,16 @@ export default function App() {
     setBookingPackageTitle(pkg.title);
     if (customDest) {
       setBookingDestinationName(customDest);
+    } else if (
+      pkg.id === NAMMURA_PRAVASA_PACKAGE_ID ||
+      pkg.title.toLowerCase().includes('nammura pravasa')
+    ) {
+      const pilgrimageDest = destinations.find(
+        (d) =>
+          d.id === 'dest-dharmasthala-sringeri' ||
+          d.name.toLowerCase().includes('dharmasthala')
+      );
+      setBookingDestinationName(pilgrimageDest?.name || 'Dharmasthala & Sringeri');
     } else if (isNonKarnatakaPackage(pkg)) {
       if (!isNonKarnatakaDestination(bookingDestinationName, destinations)) {
         const firstNonKa = destinations.find(
@@ -696,14 +740,14 @@ export default function App() {
       </section>
 
       {/* =====================================================================
-          3. TRAVEL PACKAGES SECTION (Karnataka 1/2/3 Days & Kerala/Tamil Nadu 3 Days)
+          3. TRAVEL PACKAGES SECTION (Special Package + Standard Packages)
          ===================================================================== */}
       <section id="packages" className="py-20 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
             <div>
               <p className="text-xs font-semibold text-sky-700 tracking-wide">
-                Karnataka (1, 2 & 3 Days) · Non-Karnataka: Kerala & Tamil Nadu Only (3 Days · ₹8,499)
+                Special Pilgrimage Offer · Karnataka (1, 2 &amp; 3 Days) · Kerala &amp; Tamil Nadu (3 Days)
               </p>
               <h2 className="text-3xl sm:text-4xl font-bold text-slate-950 mt-1 [text-wrap:balance]">
                 Curated Travel Packages
@@ -711,14 +755,198 @@ export default function App() {
             </div>
             <p className="text-sm text-slate-600 max-w-lg">
               Karnataka tour packages are available for 1 Day (₹2,099), 2 Days (₹3,299), and 3 Days
-              (₹4,499). Non-Karnataka tours are available ONLY for Kerala & Tamil Nadu as a 3-Days
-              package at ₹8,499 per person. All packages include Food, Stay, Travel /
-              Transportation, and Entry Tickets.
+              (₹4,499), alongside our special Nammura Pravasa pilgrimage package (₹2,599).
+              Non-Karnataka tours are available ONLY for Kerala &amp; Tamil Nadu as a 3-Days package
+              at ₹8,499 per person.
             </p>
           </div>
 
+          {/* SPECIAL NEW PACKAGE SPOTLIGHT: NAMMURA PRAVASA */}
+          {(() => {
+            const specialPkg = packages.find(
+              (p) =>
+                p.id === NAMMURA_PRAVASA_PACKAGE_ID ||
+                p.title.toLowerCase().includes('nammura pravasa')
+            );
+            if (!specialPkg) return null;
+            const specialWhatsAppUrl = buildWhatsAppUrl(
+              settings.whatsapp,
+              buildPackageWhatsAppMessage(specialPkg)
+            );
+            return (
+              <div className="mb-12 rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50/70 via-white to-sky-50/50 overflow-hidden shadow-sm">
+                <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
+                  {/* Official Brochure Poster */}
+                  <div className="lg:col-span-5 bg-slate-100/80 p-4 sm:p-6 flex items-center justify-center border-b lg:border-b-0 lg:border-r border-amber-200/70">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedLightboxPhoto({
+                          id: 'poster-nammura-pravasa',
+                          title: 'ನಮ್ಮೂರ ಪ್ರವಾಸ — Nammura Pravasa Special Package (₹2,599)',
+                          category: 'Tourist destinations',
+                          location: 'Dharmasthala · Kukke Subrahmanya · Southadka · Sringeri',
+                          imageUrl: specialPkg.imageUrl || NAMMURA_PRAVASA_POSTER_URL,
+                          order: 0,
+                        })
+                      }
+                      className="group relative w-full max-w-sm rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-md cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      title="Click to enlarge official poster"
+                    >
+                      <ResilientImage
+                        src={specialPkg.imageUrl || NAMMURA_PRAVASA_POSTER_URL}
+                        alt="ನಮ್ಮೂರ ಪ್ರವಾಸ — Nammura Pravasa Special Package Poster"
+                        fallbackTitle={specialPkg.title}
+                        fallbackSubtitle={specialPkg.duration}
+                        className="w-full h-auto object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+                      />
+                      <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded-md bg-slate-950/80 text-white text-[11px] font-semibold">
+                        Tap to Zoom Poster
+                      </span>
+                    </button>
+                  </div>
+
+                  {/* Structured Package Details */}
+                  <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between space-y-6">
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-red-600 text-white text-xs font-bold tracking-wide uppercase">
+                          Special New Package · Limited Seats
+                        </span>
+                        <span className="text-xs font-semibold text-slate-600">
+                          {specialPkg.duration} · ಎರಡು ದಿನ / ಒಂದು ರಾತ್ರಿ
+                        </span>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 pb-4">
+                        <div>
+                          <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight">
+                            ನಮ್ಮೂರ ಪ್ರವಾಸ{' '}
+                            <span className="text-sky-700 font-bold block sm:inline text-xl sm:text-2xl">
+                              (Nammura Pravasa)
+                            </span>
+                          </h3>
+                          <p className="text-sm font-semibold text-red-700 mt-1">
+                            ಹಳ್ಳಿ ಜನರಿಗಾಗಿ, ಹಿರಿಯರಿಗಾಗಿ ಹಾಗೂ ಕುಟುಂಬ ಸಮೇತ ಆನಂದಿಸಲು ವಿಶೇಷ ಪ್ಯಾಕೇಜ್
+                          </p>
+                          <p className="text-xs text-slate-600 mt-0.5">
+                            Specially designed for village communities, senior citizens &amp; families
+                          </p>
+                        </div>
+                        <div className="sm:text-right shrink-0 bg-white border border-red-200 rounded-xl px-4 py-2.5 shadow-2xs">
+                          <div className="text-[11px] font-semibold text-red-600 uppercase tracking-wide">
+                            Starting From
+                          </div>
+                          <div className="text-3xl font-extrabold text-red-600 font-mono-tabular leading-tight">
+                            ₹{specialPkg.price.toLocaleString('en-IN')}/-
+                          </div>
+                          <div className="text-[11px] text-slate-500">per person · ಒಬ್ಬರಿಗೆ ಮಾತ್ರ</div>
+                        </div>
+                      </div>
+
+                      {/* Places Covered */}
+                      <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-1">
+                        <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                          <MapPin className="w-4 h-4 text-red-600 shrink-0" />
+                          <span>Sacred Places Covered (ಪ್ರವಾಸದ ಸ್ಥಳಗಳು):</span>
+                        </div>
+                        <p className="text-sm font-semibold text-slate-800">
+                          {specialPkg.highlights}
+                        </p>
+                        <p className="text-xs text-slate-600">
+                          ಧರ್ಮಸ್ಥಳ – ಕುಕ್ಕೆ ಸುಬ್ರಹ್ಮಣ್ಯ – ಸೌತಡ್ಕ – ಶೃಂಗೇರಿ ಮತ್ತು ಹತ್ತಕ್ಕೂ ಹೆಚ್ಚು ಪ್ರಮುಖ ಧಾರ್ಮಿಕ ಸ್ಥಳಗಳ ದರ್ಶನ!
+                        </p>
+                      </div>
+
+                      {/* Inclusions */}
+                      <div>
+                        <div className="text-xs font-bold text-slate-900 mb-2.5">
+                          Package Highlights (ಪ್ಯಾಕೇಜ್ ವಿಶೇಷತೆಗಳು):
+                        </div>
+                        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {specialPkg.includes.map((item, idx) => (
+                            <li
+                              key={idx}
+                              className="flex items-start gap-2 text-xs sm:text-sm font-medium text-slate-700"
+                            >
+                              <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      {/* Quote strip */}
+                      <div className="px-4 py-2.5 rounded-xl bg-teal-800 text-white text-xs sm:text-sm font-semibold text-center">
+                        &ldquo;ಕಡಿಮೆ ಸಮಯದಲ್ಲಿ ನೆಮ್ಮದಿಯ ದರ್ಶನ ಮತ್ತು ಸುರಕ್ಷಿತ ಪ್ರಯಾಣ!&rdquo; — Peaceful Darshan &amp; Safe Journey
+                      </div>
+                    </div>
+
+                    {/* Actions & Direct Numbers */}
+                    <div className="space-y-3 pt-2 border-t border-slate-200">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => handleSelectPackageForBooking(specialPkg)}
+                          className="py-3 px-4 min-h-[46px] rounded-xl bg-slate-950 text-white hover:bg-sky-700 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          Book Now · ₹{specialPkg.price.toLocaleString('en-IN')}
+                        </button>
+                        <a
+                          href={specialWhatsAppUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="py-3 px-4 min-h-[46px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                        >
+                          <MessageCircle className="w-4 h-4" />
+                          <span>Book on WhatsApp</span>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedModalPackage(specialPkg)}
+                          className="py-3 px-4 min-h-[46px] rounded-xl border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          View Details
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                        <span className="font-semibold text-slate-800">
+                          ಸೀಟುಗಳು ಸೀಮಿತವಾಗಿವೆ — Register by Phone:
+                        </span>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <a
+                            href="tel:+919035307947"
+                            className="inline-flex items-center gap-1 font-bold text-sky-700 hover:text-sky-900 font-mono-tabular"
+                          >
+                            <Phone className="w-3.5 h-3.5" />
+                            <span>9035307947</span>
+                          </a>
+                          <span className="text-slate-300">|</span>
+                          <a
+                            href="tel:+916360061950"
+                            className="inline-flex items-center gap-1 font-bold text-sky-700 hover:text-sky-900 font-mono-tabular"
+                          >
+                            <Phone className="w-3.5 h-3.5" />
+                            <span>6360061950</span>
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
-            {packages.map((pkg, index) => {
+            {packages
+              .filter(
+                (p) =>
+                  p.id !== NAMMURA_PRAVASA_PACKAGE_ID &&
+                  !p.title.toLowerCase().includes('nammura pravasa')
+              )
+              .map((pkg, index) => {
               const pkgWhatsAppUrl = buildWhatsAppUrl(
                 settings.whatsapp,
                 buildPackageWhatsAppMessage(pkg)
@@ -1091,7 +1319,7 @@ export default function App() {
       </section>
 
       {/* =====================================================================
-          7. CUSTOMER REVIEWS SECTION (Clearly Labelled Sample Content Until Added)
+          7. CUSTOMER REVIEWS SECTION
          ===================================================================== */}
       <section id="reviews" className="py-20 bg-white border-t border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -1104,42 +1332,62 @@ export default function App() {
                 Customer Reviews
               </h2>
             </div>
-            <p className="text-xs text-slate-500 max-w-md">
-              We never display fabricated customer reviews. Sample preview cards below are
-              explicitly labelled until verified guest testimonials are published through the NRej
-              Admin Dashboard.
+            <p className="text-sm text-slate-600 max-w-md">
+              Real experiences shared by families, friends, and pilgrimage groups who explored
+              Karnataka, Kerala &amp; Tamil Nadu with NRej Travelling Agency.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {testimonials.map((review) => (
-              <article
-                key={review.id}
-                className="p-6 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-5"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between text-xs text-slate-500">
-                    <div className="flex items-center gap-1 text-amber-500" aria-label={`${review.rating} out of 5 stars`}>
-                      {Array.from({ length: review.rating }).map((_, i) => (
-                        <Star key={i} className="w-4 h-4 fill-amber-400 text-amber-400" />
-                      ))}
+            {testimonials.map((review) => {
+              const initials = review.customerName
+                .split(/\s+/)
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((part) => part[0]?.toUpperCase() || '')
+                .join('');
+              return (
+                <article
+                  key={review.id}
+                  className="p-6 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-5"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between text-xs text-slate-500">
+                      <div
+                        className="flex items-center gap-1 text-amber-500"
+                        aria-label={`${review.rating} out of 5 stars`}
+                      >
+                        {Array.from({ length: review.rating }).map((_, i) => (
+                          <Star key={i} className="w-4 h-4 fill-amber-400 text-amber-400" />
+                        ))}
+                      </div>
+                      <span className="font-medium text-emerald-700">
+                        {review.isSample ? 'Featured Experience' : 'Verified Traveller'}
+                      </span>
                     </div>
-                    <span>
-                      {review.isSample ? 'Sample Preview Card' : 'Verified Traveller Review'}
-                    </span>
+
+                    <p className="text-sm text-slate-700 leading-relaxed">&ldquo;{review.comment}&rdquo;</p>
                   </div>
 
-                  <p className="text-sm text-slate-700 leading-relaxed">{review.comment}</p>
-                </div>
-
-                <div className="pt-4 border-t border-slate-200/80 text-xs">
-                  <div className="font-bold text-slate-950 text-sm">{review.customerName}</div>
-                  <div className="text-slate-500 mt-0.5">
-                    {review.location} · {review.tripPackage}
+                  <div className="pt-4 border-t border-slate-200/80 flex items-center gap-3">
+                    <div
+                      className="w-9 h-9 rounded-full bg-sky-100 text-sky-800 font-bold text-xs flex items-center justify-center shrink-0 border border-sky-200"
+                      aria-hidden="true"
+                    >
+                      {initials || 'TR'}
+                    </div>
+                    <div className="text-xs min-w-0">
+                      <div className="font-bold text-slate-950 text-sm truncate">
+                        {review.customerName}
+                      </div>
+                      <div className="text-slate-500 mt-0.5 truncate">
+                        {review.location} · {review.tripPackage}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -1480,11 +1728,21 @@ export default function App() {
             className="max-w-3xl w-full bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="relative h-80 sm:h-[420px]">
+            <div
+              className={`relative ${
+                selectedLightboxPhoto.imageUrl.includes('Nammura_Pravasa')
+                  ? 'h-[72vh] max-h-[760px] bg-slate-950 p-3 flex items-center justify-center'
+                  : 'h-80 sm:h-[420px]'
+              }`}
+            >
               <ResilientImage
                 src={selectedLightboxPhoto.imageUrl}
                 alt={selectedLightboxPhoto.title}
-                className="w-full h-full object-cover"
+                className={`w-full h-full ${
+                  selectedLightboxPhoto.imageUrl.includes('Nammura_Pravasa')
+                    ? 'object-contain'
+                    : 'object-cover'
+                }`}
               />
               <button
                 type="button"

@@ -47,6 +47,12 @@ export interface Testimonial {
 
 export type BookingStatus = 'new' | 'contacted' | 'confirmed' | 'completed' | 'cancelled';
 
+export interface TravelerDetail {
+  name: string;
+  age: number;
+  mobile: string;
+}
+
 export interface BookingInquiry {
   id: string;
   customerName: string;
@@ -57,6 +63,7 @@ export interface BookingInquiry {
   persons: number;
   travelDate: string;
   requirements: string;
+  travelers?: TravelerDetail[];
   status: BookingStatus;
   createdAt?: unknown;
   updatedAt?: unknown;

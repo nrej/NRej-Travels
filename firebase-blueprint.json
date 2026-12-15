@@ -298,6 +298,10 @@
           "minLength": 0,
           "maxLength": 1000
         },
+        "travelers": {
+          "type": "array",
+          "description": "Optional list of individual traveler details (name, age, mobile) when more than one person is travelling (up to 25 entries)"
+        },
         "status": {
           "type": "string",
           "description": "Inquiry status managed by admin",

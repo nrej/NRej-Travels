@@ -39,6 +39,7 @@ export function buildBookingInquiryWhatsAppMessage(inquiry: {
   persons: number;
   travelDate: string;
   requirements: string;
+  travelers?: { name: string; age: number; mobile: string }[];
 }): string {
   const lines = [
     'Hello NRej Travelling Agency,',
@@ -52,6 +53,12 @@ export function buildBookingInquiryWhatsAppMessage(inquiry: {
     `• Number of Persons: ${inquiry.persons}`,
     `• Travel Date: ${inquiry.travelDate}`,
   ];
+  if (Array.isArray(inquiry.travelers) && inquiry.travelers.length > 0) {
+    lines.push('• Traveler Details:');
+    inquiry.travelers.forEach((t, idx) => {
+      lines.push(`  ${idx + 1}. ${t.name} (Age: ${t.age}) - ${t.mobile}`);
+    });
+  }
   if (inquiry.requirements.trim()) {
     lines.push(`• Additional Requirements: ${inquiry.requirements.trim()}`);
   }

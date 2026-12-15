@@ -131,7 +131,7 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'customerName', 'mobile', 'email', 'selectedPackage', 'destination',
-          'persons', 'travelDate', 'requirements', 'status', 'createdAt', 'updatedAt'
+          'persons', 'travelDate', 'requirements', 'travelers', 'status', 'createdAt', 'updatedAt'
         ]) &&
         data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100 &&
         data.mobile is string && data.mobile.size() >= 7 && data.mobile.size() <= 25 &&
@@ -142,6 +142,24 @@ service cloud.firestore {
         data.persons is number && data.persons >= 1 && data.persons <= 200 &&
         data.travelDate is string && data.travelDate.size() >= 8 && data.travelDate.size() <= 20 &&
         data.requirements is string && data.requirements.size() >= 0 && data.requirements.size() <= 1000 &&
+        (
+          !('travelers' in data) || (
+            data.travelers is list &&
+            data.travelers.size() >= 0 &&
+            data.travelers.size() <= 25 &&
+            (
+              data.travelers.size() == 0 || (
+                data.travelers[0] is map &&
+                data.travelers[0].keys().hasAll(['name', 'age', 'mobile']) &&
+                data.travelers[0].keys().hasOnly(['name', 'age', 'mobile']) &&
+                data.travelers[0].name is string && data.travelers[0].name.size() >= 2 && data.travelers[0].name.size() <= 100 &&
+                data.travelers[0].age is number && data.travelers[0].age >= 1 && data.travelers[0].age <= 120 &&
+                data.travelers[0].mobile is string && data.travelers[0].mobile.size() >= 7 && data.travelers[0].mobile.size() <= 25 &&
+                data.travelers[0].mobile.matches('^[0-9+\\-()\\s]+$')
+              )
+            )
+          )
+        ) &&
         data.status is string && data.status.size() >= 3 && data.status.size() <= 20 &&
         (
           data.status == 'new' ||

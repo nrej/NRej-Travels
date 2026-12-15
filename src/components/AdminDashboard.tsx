@@ -153,6 +153,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [galOrder, setGalOrder] = useState<number>(gallery.length + 1);
 
   // Testimonial Form State
+  const [editingTestimonialId, setEditingTestimonialId] = useState<string | null>(null);
   const [testName, setTestName] = useState('');
   const [testLocation, setTestLocation] = useState('Kotturu, Karnataka');
   const [testPackage, setTestPackage] = useState('ONE DAY TRIP');
@@ -514,31 +515,81 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
-  const handleAddTestimonial = async (e: React.FormEvent) => {
+  const handleStartEditTestimonial = (review: Testimonial) => {
+    setEditingTestimonialId(review.id);
+    setTestName(review.customerName);
+    setTestLocation(review.location);
+    setTestPackage(review.tripPackage);
+    setTestRating(review.rating);
+    setTestComment(review.comment);
+    setTestIsSample(Boolean(review.isSample));
+  };
+
+  const handleCancelEditTestimonial = () => {
+    setEditingTestimonialId(null);
+    setTestName('');
+    setTestLocation('Kotturu, Karnataka');
+    setTestPackage('ONE DAY TRIP');
+    setTestRating(5);
+    setTestComment('');
+    setTestIsSample(false);
+  };
+
+  const handleSaveTestimonial = async (e: React.FormEvent) => {
     e.preventDefault();
+    const payload = {
+      customerName: testName.trim().slice(0, 100),
+      location: testLocation.trim().slice(0, 100),
+      tripPackage: testPackage.trim().slice(0, 120),
+      rating: Math.min(5, Math.max(1, Number(testRating))),
+      comment: testComment.trim().slice(0, 800),
+      isSample: Boolean(testIsSample),
+    };
+
     try {
-      await addDoc(collection(db, 'testimonials'), {
-        customerName: testName.trim().slice(0, 100),
-        location: testLocation.trim().slice(0, 100),
-        tripPackage: testPackage.trim().slice(0, 120),
-        rating: Math.min(5, Math.max(1, Number(testRating))),
-        comment: testComment.trim().slice(0, 800),
-        isSample: Boolean(testIsSample),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      setTestName('');
-      setTestComment('');
-      await onRefreshPublicData();
-      showNotice('Customer review published.');
+      if (editingTestimonialId) {
+        const refDoc = doc(db, 'testimonials', editingTestimonialId);
+        const existingSnap = await getDoc(refDoc);
+        if (existingSnap.exists()) {
+          await updateDoc(refDoc, {
+            ...payload,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(refDoc, {
+            ...payload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        handleCancelEditTestimonial();
+        await onRefreshPublicData();
+        showNotice('Customer review updated.');
+      } else {
+        await addDoc(collection(db, 'testimonials'), {
+          ...payload,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        handleCancelEditTestimonial();
+        await onRefreshPublicData();
+        showNotice('Customer review published.');
+      }
     } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, 'testimonials');
+      handleFirestoreError(
+        error,
+        editingTestimonialId ? OperationType.UPDATE : OperationType.CREATE,
+        editingTestimonialId ? `testimonials/${editingTestimonialId}` : 'testimonials'
+      );
     }
   };
 
   const handleDeleteTestimonial = async (id: string) => {
     try {
       await deleteDoc(doc(db, 'testimonials', id));
+      if (editingTestimonialId === id) {
+        handleCancelEditTestimonial();
+      }
       await onRefreshPublicData();
       showNotice('Review deleted.');
     } catch (error) {
@@ -881,6 +932,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <span className="font-mono-tabular">{b.persons}</span> Persons · Travel Date:{' '}
                             <span className="font-mono-tabular font-semibold">{b.travelDate}</span>
                           </div>
+                          {b.travelers && b.travelers.length > 0 && (
+                            <div className="bg-slate-50 border border-slate-200/80 rounded-lg p-3 space-y-1.5">
+                              <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                                Traveler Roster ({b.travelers.length} Persons)
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-xs">
+                                {b.travelers.map((t, idx) => (
+                                  <div
+                                    key={idx}
+                                    className="flex items-center justify-between gap-2 py-0.5 border-b border-slate-200/50 last:border-b-0"
+                                  >
+                                    <span className="font-medium text-slate-900">
+                                      {idx + 1}. {t.name}{' '}
+                                      <span className="text-slate-500 font-normal">
+                                        ({t.age} yrs)
+                                      </span>
+                                    </span>
+                                    <span className="font-mono-tabular text-slate-600">
+                                      {t.mobile}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
                           {b.requirements && (
                             <p className="text-xs text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-200/80">
                               <span className="font-semibold text-slate-800">Notes:</span> {b.requirements}
@@ -1439,12 +1515,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {activeTab === 'testimonials' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
                 <form
-                  onSubmit={handleAddTestimonial}
+                  onSubmit={handleSaveTestimonial}
                   className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-6 space-y-4"
                 >
-                  <h3 className="text-base font-bold text-slate-900 border-b border-slate-200 pb-3">
-                    Add Customer Testimonial
-                  </h3>
+                  <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                    <h3 className="text-base font-bold text-slate-900">
+                      {editingTestimonialId ? 'Edit Customer Review' : 'Add Customer Review'}
+                    </h3>
+                    {editingTestimonialId && (
+                      <button
+                        type="button"
+                        onClick={handleCancelEditTestimonial}
+                        className="text-xs font-semibold text-slate-500 hover:text-slate-900 cursor-pointer"
+                      >
+                        Cancel Edit
+                      </button>
+                    )}
+                  </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Customer Name *
@@ -1453,7 +1540,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       type="text"
                       required
                       maxLength={100}
-                      placeholder="Verified Customer Name"
+                      placeholder="e.g. Rajeshwari Kulkarni"
                       value={testName}
                       onChange={(e) => setTestName(e.target.value)}
                       className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300"
@@ -1523,48 +1610,64 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       checked={testIsSample}
                       onChange={(e) => setTestIsSample(e.target.checked)}
                     />
-                    <span>Mark as Sample Preview Content (uncheck for real verified reviews)</span>
+                    <span>Mark as Featured Experience (uncheck for Verified Traveller badge)</span>
                   </label>
                   <button
                     type="submit"
                     className="w-full py-2.5 px-4 rounded-lg bg-slate-950 text-white hover:bg-sky-700 text-sm font-semibold transition-colors cursor-pointer"
                   >
-                    Publish Testimonial
+                    {editingTestimonialId ? 'Save Review Changes' : 'Publish Customer Review'}
                   </button>
                 </form>
 
                 <div className="lg:col-span-7 space-y-4">
-                  {testimonials.map((t) => (
-                    <div
-                      key={t.id}
-                      className="bg-white border border-slate-200 rounded-xl p-5 flex items-start justify-between gap-4"
-                    >
-                      <div className="space-y-1.5">
-                        <div className="flex items-center gap-2 text-xs text-slate-500">
-                          <span className="font-bold text-slate-900 text-sm">{t.customerName}</span>
-                          <span>·</span>
-                          <span>{t.location}</span>
-                          <span>·</span>
-                          <span className="text-amber-600 font-semibold">{t.rating} / 5 Stars</span>
-                          {t.isSample && (
-                            <>
-                              <span>·</span>
-                              <span className="text-sky-700 font-medium">Sample Content</span>
-                            </>
-                          )}
-                        </div>
-                        <div className="text-xs font-medium text-slate-600">{t.tripPackage}</div>
-                        <p className="text-sm text-slate-700 leading-relaxed">{t.comment}</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteTestimonial(t.id)}
-                        className="p-2 text-slate-400 hover:text-red-600 cursor-pointer shrink-0"
+                  {testimonials.map((t) => {
+                    const isEditing = editingTestimonialId === t.id;
+                    return (
+                      <div
+                        key={t.id}
+                        className={`bg-white border rounded-xl p-5 flex items-start justify-between gap-4 transition-colors ${
+                          isEditing ? 'border-sky-500 ring-2 ring-sky-100' : 'border-slate-200'
+                        }`}
                       >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ))}
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                            <span className="font-bold text-slate-900 text-sm">{t.customerName}</span>
+                            <span>·</span>
+                            <span>{t.location}</span>
+                            <span>·</span>
+                            <span className="text-amber-600 font-semibold">{t.rating} / 5 Stars</span>
+                            {t.isSample && (
+                              <>
+                                <span>·</span>
+                                <span className="text-sky-700 font-medium">Featured Experience</span>
+                              </>
+                            )}
+                          </div>
+                          <div className="text-xs font-medium text-slate-600">{t.tripPackage}</div>
+                          <p className="text-sm text-slate-700 leading-relaxed">{t.comment}</p>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleStartEditTestimonial(t)}
+                            title="Edit customer name & review"
+                            className="p-2 text-slate-500 hover:text-sky-700 cursor-pointer"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteTestimonial(t.id)}
+                            title="Delete review"
+                            className="p-2 text-slate-400 hover:text-red-600 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}

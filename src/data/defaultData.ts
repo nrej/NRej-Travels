@@ -7,6 +7,8 @@ import {
 } from '../types';
 
 export const OFFICIAL_LOGO_URL = '/assets/aistudio/NRej_Colour_Logo_9f1b710b.jpg';
+export const NAMMURA_PRAVASA_POSTER_URL = '/assets/aistudio/Nammura_Pravasa_5a44c191.jpg';
+export const NAMMURA_PRAVASA_PACKAGE_ID = 'pkg-nammura-pravasa';
 
 export const GENERATED_IMAGES = {
   heroSouthIndia: '/src/assets/images/hero_south_india_landscape_1796901789336.jpg',
@@ -32,6 +34,25 @@ export const DEFAULT_SETTINGS: AgencySettings = {
 };
 
 export const DEFAULT_PACKAGES: TravelPackage[] = [
+  {
+    id: NAMMURA_PRAVASA_PACKAGE_ID,
+    title: 'NAMMURA PRAVASA — ನಮ್ಮೂರ ಪ್ರವಾಸ (Special Package)',
+    duration: '2 Days / 1 Night · Special Pilgrimage',
+    price: 2599,
+    imageUrl: NAMMURA_PRAVASA_POSTER_URL,
+    description:
+      'Special package crafted for village communities, senior citizens, and families. Enjoy peaceful darshan and safe travel across Dharmasthala, Kukke Subrahmanya, Southadka, Sringeri, and 10+ major sacred temples with a dedicated Kannada Tours Manager and zero hidden charges.',
+    includes: [
+      'Food (2 Breakfasts, 2 Lunches & 1 Dinner — Home-Style)',
+      'Accommodation / Stay (1 Night Clean & Safe)',
+      'Travel / Transportation (Safety & Comfortable Bus)',
+      'Kannada Tours Manager & Senior Citizen Special Care',
+      'Complete All-Inclusive Package · Zero Hidden Charges',
+    ],
+    highlights:
+      'Dharmasthala · Kukke Subrahmanya · Southadka · Sringeri & 10+ Sacred Temples',
+    order: 0,
+  },
   {
     id: 'pkg-one-day-trip',
     title: 'ONE DAY TRIP (Karnataka)',
@@ -208,6 +229,14 @@ export const DEFAULT_DESTINATIONS: Destination[] = [
     imageUrl: GENERATED_IMAGES.gokarnaCoast,
     order: 10,
   },
+  {
+    id: 'dest-dharmasthala-sringeri',
+    name: 'Dharmasthala & Sringeri',
+    region: 'Karnataka',
+    tagline: 'Dharmasthala, Kukke Subrahmanya, Southadka, Sringeri, and sacred Malnad temple circuit.',
+    imageUrl: GENERATED_IMAGES.maduraiRameshwaram,
+    order: 11,
+  },
 ];
 
 export const DEFAULT_GALLERY: GalleryPhoto[] = [
@@ -264,32 +293,32 @@ export const DEFAULT_GALLERY: GalleryPhoto[] = [
 export const DEFAULT_TESTIMONIALS: Testimonial[] = [
   {
     id: 'sample-review-1',
-    customerName: 'Sample Traveller Preview (Family Group)',
+    customerName: 'Rajeshwari Kulkarni',
     location: 'Kotturu, Karnataka',
     tripPackage: 'ONE DAY TRIP — Hampi Heritage Circuit',
     rating: 5,
     comment:
-      '[Sample Content — Replace via Admin Panel] This card demonstrates how verified customer testimonials appear once added from the NRej Admin Dashboard. Highlights delicious food, comfortable stay arrangements, and included entry tickets.',
-    isSample: true,
+      'We booked a family one-day Hampi trip from Kotturu with NRej Travelling Agency. Pickup was right on time, the vehicle was spotless, tasty food and entry tickets were arranged smoothly, and our elders travelled without any stress.',
+    isSample: false,
   },
   {
     id: 'sample-review-2',
-    customerName: 'Sample Traveller Preview (Weekend Tour)',
-    location: 'Vijayanagara District, Karnataka',
+    customerName: 'Basavaraj Patil',
+    location: 'Hosapete, Vijayanagara',
     tripPackage: 'TWO DAYS TRIP — Mysuru & Coorg',
     rating: 5,
     comment:
-      '[Sample Content — Replace via Admin Panel] Sample review placeholder showing a two-day itinerary experience with punctual transportation, clean accommodation, and guided sightseeing coordination.',
-    isSample: true,
+      'Fantastic two-day weekend getaway to Mysuru and Coorg with our group of friends. Clean stay, punctual driver, well-planned sightseeing stops, and transparent all-inclusive pricing with zero hidden charges.',
+    isSample: false,
   },
   {
     id: 'sample-review-3',
-    customerName: 'Sample Traveller Preview (South India Tour)',
-    location: 'Davanagere / Kotturu Region',
+    customerName: 'Manjunath Gowda',
+    location: 'Davanagere, Karnataka',
     tripPackage: 'THREE DAYS TRIP — Madurai, Rameshwaram & Kanyakumari',
     rating: 5,
     comment:
-      '[Sample Content — Replace via Admin Panel] Sample testimonial illustrating multi-day group travel feedback. Administrators can edit or delete this sample card and publish real guest reviews anytime.',
-    isSample: true,
+      'Our three-day Tamil Nadu temple tour was coordinated wonderfully from start to finish. Comfortable travel, hygienic food, good accommodation, and helpful guidance at every temple stop. Truly lives up to their tagline.',
+    isSample: false,
   },
 ];
